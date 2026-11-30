@@ -1,10 +1,10 @@
 {
   "name": "@milesoft/typescript-utils",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Reusable TypeScript utility functions for array entity management, error handling, storage, and more.",
   "license": "MIT",
   "author": "Milesoft",
-  "main": "/dist/index.js",
+  "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
     "dist",
