@@ -7,7 +7,6 @@ import {keys, time} from "@milesoft/typescript-constants";
 class MobileUtils {
 
     private appName?: string;
-    private local: StorageFacade;
 
     private appStateObservers?: { [x: string]: (appState: string) => void; };
     private appVersionObservers?: { [x: string]: (appVersion: string) => void; };
@@ -18,7 +17,6 @@ class MobileUtils {
 
     constructor() {
         this.appName = undefined;
-        this.local = storageUtils.getLocal();
 
         this.appStateObservers = undefined;
         this.appVersionObservers = undefined;
@@ -26,6 +24,10 @@ class MobileUtils {
         this.messagingTokenObservers = undefined;
         this.notificationObservers = undefined;
         this.deepLinkObservers = undefined;
+    }
+
+    private get local(): StorageFacade {
+        return storageUtils.getLocal();
     }
 
     public init = ({appName}: {
