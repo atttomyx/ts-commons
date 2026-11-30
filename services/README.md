@@ -18,8 +18,9 @@ The package exports singleton instances of service classes, each managing API ca
 | Service Export            | Domain                           | Key Responsibilities                                                                                                                                                                          |
 |:--------------------------|:---------------------------------|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **`authService`**         | Authentication and Authorization | Initializes and manages `axios` instances (including one *without* auth headers for login/recovery). Handles JWT storage, request cancellation, and unauthenticated response interceptors.    |
-| **`accountService`**      | Account Management and Joining   | Provides logic for loading, saving, and joining accounts. Requires an external `AccountUtils` object for entity sanitation.                                                                   |
-| **`userService`**         | User and Profile Management      | Provides CRUD operations (`list`, `create`, `save`, `delete`) for user entities, and dedicated methods for profile management. Requires an external `UserUtils` object for entity sanitation. |
+| **`accountService`**      | Account Management and Joining   | Provides logic for loading and saving accounts, and two-step joins (an account by its join code, or a new account in the app) that prove the person's email with an emailed code. Requires external `AccountUtils` and `UserUtils` objects for entity sanitation. |
+| **`userService`**         | User and Profile Management      | Lists, removes and deletes users, and changes a member's roles, type and account settings (`saveMembership`). Manages the signed-in person's profile, including confirming an email change (`verifyEmail`). Requires an external `UserUtils` object for entity sanitation. |
+| **`invitationService`**   | Invitations                      | Lists, creates, resends and cancels invitations into the account (ADMIN), and lets the invited person see (`peekInvitation`) and accept one, signed in or not. Requires external `AccountUtils` and `UserUtils` objects for entity sanitation. |
 | **`typeService`**         | User Typ Management              | Provides standardized CRUD operations for custom user types and permissions.                                                                                                                  |
 | **`notificationService`** | Notifications and Preferences    | Provides methods for listing, marking, and deleting user notifications. Manages user preference settings for different notification types and topics.                                         |
 | **`nodeService`**         | Node/Entity Management           | Provides CRUD and list operations for generic graph nodes, including contact information and metadata.                                                                                        |
@@ -27,6 +28,9 @@ The package exports singleton instances of service classes, each managing API ca
 | **`oauthService`**        | OAuth integrations               | Provides CRUD operations for OAuth integrations and manages tokens (load, save, delete) for connected third-party services.                                                                   |
 | **`cloudinaryService`**   | Image Uploads                    | Dedicated service for uploading user and account images to the configured Cloudinary instance.                                                                                                |
 | **`templateService`**     | Template Management              | Provides CRUD operations for managing templates.                                                                                                                                              |
+
+The package also exports **`apiErrorUtils`**, which reads the `ApiError` body of a failed request and recognizes the
+failures a flow answers by asking the person for more (see [Invitations, joins and recovery](#3-invitations-joins-and-recovery)).
 
 -----
 
@@ -67,7 +71,7 @@ handling. It's recommended to do this once at application startup.
 **Note:** `userService` and other services rely on `authService` for its configured `axios` instance.
 
 ```typescript
-import {authService, userService, accountService, cloudinaryService, templateService} from "@milesoft/typescript-services";
+import {authService, userService, accountService, invitationService, cloudinaryService, templateService} from "@milesoft/typescript-services";
 
 // Define unauthenticated handler
 const handleUnauthenticated = () => {
@@ -91,6 +95,7 @@ const myAppAccountUtils = {
 
 // 1. Initialize Auth Service (Must be first)
 authService.init({
+    version: 1,
     baseUrl: 'https://api.yourdomain.com',
     timeout: 30000,
     retries: 3,
@@ -99,21 +104,32 @@ authService.init({
 
 // 2. Initialize other services
 accountService.init({
+    version: 1,
     baseUrl: 'https://api.yourdomain.com',
     accountUtils: myAppAccountUtils,
     userUtils: myAppUserUtils,
 });
 
 userService.init({
+    version: 1,
     baseUrl: 'https://api.yourdomain.com',
     userUtils: myAppUserUtils,
 });
 
+invitationService.init({
+    version: 1,
+    baseUrl: 'https://api.yourdomain.com',
+    accountUtils: myAppAccountUtils,
+    userUtils: myAppUserUtils,
+});
+
 typeService.init({
+    version: 1,
     baseUrl: 'https://api.yourdomain.com',
 });
 
 notificationService.init({
+    version: 1,
     baseUrl: 'https://api.yourdomain.com',
     notificationTypes: {
         'new_user': {role: 'ROLE_ADMIN', description: 'Someone signed up', delivery: 'App'},
@@ -126,14 +142,17 @@ notificationService.init({
 });
 
 nodeService.init({
+    version: 1,
     baseUrl: 'https://api.yourdomain.com',
 });
 
 edgeService.init({
+    version: 1,
     baseUrl: 'https://api.yourdomain.com',
 });
 
 oauthService.init({
+    version: 1,
     baseUrl: 'https://api.yourdomain.com',
 });
 
@@ -142,6 +161,7 @@ cloudinaryService.init({
 });
 
 templateService.init({
+    version: 1,
     baseUrl: 'https://api.yourdomain.com',
 });
 ```
@@ -280,3 +300,99 @@ templateService.createTemplate(
     }
 );
 ```
+
+### 3\. Invitations, joins and recovery
+
+These calls need an app built on `app-stack` 3.5.0 or later, with its invitation, join, profile, auth and user
+controllers mapped to the paths below and their security rules in place.
+
+| Call | Endpoint | Who |
+|:--|:--|:--|
+| `invitationService.listInvitations(cursor, limit, ...)` | `GET /api/v1/invitation/list` | ADMIN |
+| `invitationService.createInvitation(invitation, ...)` | `POST /api/v1/invitation/` | ADMIN |
+| `invitationService.resendInvitation(invitationId, ...)` | `POST /api/v1/invitation/{id}/resend` | ADMIN |
+| `invitationService.cancelInvitation(invitationId, ...)` | `DELETE /api/v1/invitation/{id}` | ADMIN |
+| `invitationService.peekInvitation(token, ...)` | `POST /api/v1/invitation/peek` | anyone with the token |
+| `invitationService.acceptInvitation(accept, ...)` | `POST /api/v1/invitation/accept` | a person new to Milesoft; signs them in |
+| `invitationService.acceptInvitationSignedIn(token, ...)` | `POST /api/v1/invitation/acceptSignedIn` | the signed-in invited person |
+| `accountService.joinAccountStart(start, ...)` | `POST /api/v1/account/join/start` | anyone; a verified Google sign-in signs them in |
+| `accountService.joinAccountVerify(verify, ...)` | `POST /api/v1/account/join/verify` | anyone with the code; signs them in |
+| `accountService.joinAppStart(start, ...)` | `POST /api/v1/app/join/start` | anyone; a verified Google sign-in signs them in |
+| `accountService.joinAppVerify(verify, ...)` | `POST /api/v1/app/join/verify` | anyone with the code; signs them in |
+| `userService.verifyEmail(verify, ...)` | `POST /api/v1/profile/email/verify` | USER |
+| `authService.recoverAccount(token, password, ...)` | `POST /api/v1/auth/recoverAccount` | anyone with the token; signs them in |
+| `userService.saveMembership(userId, membership, ...)` | `PUT /api/v1/user/{id}/membership` | ADMIN |
+
+The calls that sign a person in store the access token from the response's `Authorization` header, as
+`authService.userLogin` does. Tokens from emailed links travel in the request body, never the URL.
+
+```typescript
+// --- An ADMIN invites someone ---
+invitationService.createInvitation(
+    {email: "pat@example.com", firstName: "Pat", roles: ["USER"]},
+    (invitation) => console.log("Invited", invitation.email, "until", invitation.expires),
+    (error) => console.error("Invitation failed:", error)
+);
+
+// --- The invitation's link opens the accept page with its token ---
+invitationService.peekInvitation(token, (peek) => {
+    console.log(`Join ${peek.accountName} in ${peek.appTitle}`);
+}, onFailure);
+
+invitationService.acceptInvitation({token, firstName, lastName, password}, () => {
+    // signed in to the account
+}, (error) => {
+    if (apiErrorUtils.isSignInToAcceptInvitation(error)) {
+        // the person already has a password: sign them in, then
+        // invitationService.acceptInvitationSignedIn(token, ...)
+    }
+});
+
+// --- Joining an account in two steps: the email first, then the emailed code ---
+// A multi-tenant app sends the account's join code; a single-tenant app sends only the email (or google).
+accountService.joinAccountStart({code: joinCode, email}, (started) => {
+    if (started.codeSent) {
+        // ask for the 6-digit code
+    } else {
+        // a verified Google sign-in joined at once: started.account and started.user are set
+    }
+}, onFailure);
+
+accountService.joinAccountVerify({email, code}, (joined) => {
+    // signed in: joined.account and joined.user
+}, (error) => {
+    if (apiErrorUtils.isEmailCodeNeedsPassword(error)) {
+        // a person new to Milesoft: ask for a name and password, then verify again with the same code
+        // accountService.joinAccountVerify({email, code, firstName, lastName, password}, ...)
+    }
+});
+
+// The emailed link carries a token instead: verify with {token} (and the name and password from a new person).
+// accountService.joinAppStart({account: {name: "Acme"}, email}, ...) and joinAppVerify(...) create a new account
+// the same way, with the person as its ADMIN.
+
+// --- Confirming an email change ---
+// saveProfile with a new email keeps `email` and puts the new address in `pendingEmail` until it is confirmed.
+userService.verifyEmail({code}, (profile) => console.log("Email is now", profile.email), onFailure);
+
+// --- Undoing an email or phone change from the link in its notice ---
+authService.recoverAccount(token, newPassword, (recovered) => {
+    if (recovered.accounts.length > 0) {
+        // several accounts: sign in to one with authService.userLogin(recovered.email, newPassword, accountId, ...)
+    } else {
+        // signed in (or nothing to sign in to)
+    }
+}, onFailure);
+
+// --- An ADMIN changes a member's roles, type and account settings ---
+userService.saveMembership(userId, {roles: ["USER", "ADMIN"], typeId, settings}, onSaved, onFailure);
+```
+
+`apiErrorUtils.getApiError(error)` returns the failed request's body (`errorCode`, `message`, `status`,
+`fieldErrors`), and `apiErrorUtils.getReason(error)` the reason a 400 gives for what was wrong with the request (its
+`fieldErrors.error`).
+
+These calls replace older ones, which keep working and are deprecated: `userService.createUser` (use
+`invitationService.createInvitation`), `userService.reinviteUser` (use `invitationService.resendInvitation`),
+`userService.saveUser` (use `userService.saveMembership`; a member's person fields are theirs to change through their
+profile) and the one-step `accountService.joinAccount` (use `joinAccountStart`, then `joinAccountVerify`).

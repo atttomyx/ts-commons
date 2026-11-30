@@ -1,5 +1,5 @@
 import {type AxiosError, type AxiosInstance,} from "axios";
-import type {Profile, User, UserList, UserUtils} from "./types";
+import type {Membership, Profile, User, UserList, UserUtils, VerifyEmail} from "./types";
 import {authService} from "./authService";
 
 type SuccessCallback<T> = (data: T) => void;
@@ -70,6 +70,31 @@ class UserService {
         .catch(failure);
     }
 
+    /**
+     * Confirms the signed-in person's email change with the code sent to the new address or the token from its link.
+     * Until then, `saveProfile` with a new email leaves `email` as it is and puts the new address in `pendingEmail`.
+     */
+    public verifyEmail = (
+        verify: VerifyEmail,
+        success: SuccessCallback<Profile>,
+        failure: FailureCallback
+    ): void => {
+        const url = `/api/v${this.version}/profile/email/verify`;
+
+        this.failIfNotInitialized(failure);
+        this.axiosInstance!.post<Profile>(url, {
+            code: verify.code,
+            token: verify.token,
+        })
+        .then(response => {
+            const profile: Profile = response.data;
+
+            this.userUtils!.sanitizeProfile(profile);
+            success(profile);
+        })
+        .catch(failure);
+    }
+
     public deleteSelf = (
         success: SuccessCallback<void>,
         failure: FailureCallback
@@ -132,6 +157,10 @@ class UserService {
         .catch(failure);
     }
 
+    /**
+     * @deprecated add people by invitation: use `invitationService.createInvitation`. This call creates an invitation
+     * and answers its id as the user's.
+     */
     public createUser = (
         user: Partial<User>,
         success: SuccessCallback<User>,
@@ -158,6 +187,10 @@ class UserService {
         .catch(failure);
     }
 
+    /**
+     * @deprecated a member's name, email and other person fields are theirs to change through their profile: use
+     * `saveMembership` for their roles, type and account settings.
+     */
     public saveUser = (
         userId: string,
         user: Partial<User>,
@@ -176,6 +209,32 @@ class UserService {
             typeId: user.typeId,
             roles: user.roles,
             settings: user.settings,
+        })
+        .then(response => {
+            const saved: User = response.data;
+
+            this.userUtils!.sanitizeUser(saved);
+            success(saved);
+        })
+        .catch(failure);
+    }
+
+    /**
+     * Changes a member's place in the account (ADMIN): their roles, type and account settings, never their person.
+     */
+    public saveMembership = (
+        userId: string,
+        membership: Membership,
+        success: SuccessCallback<User>,
+        failure: FailureCallback
+    ): void => {
+        const url = `/api/v${this.version}/user/${userId}/membership`;
+
+        this.failIfNotInitialized(failure);
+        this.axiosInstance!.put<User>(url, {
+            roles: membership.roles,
+            typeId: membership.typeId,
+            settings: membership.settings,
         })
         .then(response => {
             const saved: User = response.data;
@@ -216,6 +275,9 @@ class UserService {
         .catch(failure);
     }
 
+    /**
+     * @deprecated use `invitationService.resendInvitation`, which answers the invitation.
+     */
     public reinviteUser = (
         userId: string,
         success: SuccessCallback<string>,

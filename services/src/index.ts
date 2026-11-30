@@ -1,20 +1,34 @@
 import type {
+    AcceptInvitation,
     Account,
     AccountUser,
     AccountUtils,
+    ApiError,
     AuthUser,
     Branding,
+    CreateInvitation,
     DeliveryType,
     Edge,
     EdgeList,
+    GoogleSignIn,
     ImageType,
+    Invitation,
+    InvitationList,
+    InvitationPeek,
+    InvitationStatus,
     Join,
+    JoinAccountSingleTenantStart,
+    JoinAccountStart,
+    JoinAppStart,
+    JoinStarted,
     JoinUser,
     LabeledAddress,
     LabeledString,
     Login,
     LoginList,
     LoginResponse,
+    Membership,
+    NewAccount,
     Node,
     NodeList,
     Notification,
@@ -27,6 +41,7 @@ import type {
     OptionalOauthTokens,
     Preferences,
     Profile,
+    RecoveredAccount,
     Template,
     TemplateList,
     TopicType,
@@ -35,6 +50,8 @@ import type {
     User,
     UserList,
     UserUtils,
+    VerifyEmail,
+    VerifyJoin,
 } from "./types";
 import {authService} from "./authService";
 import {accountService} from "./accountService";
@@ -46,10 +63,13 @@ import {edgeService} from "./edgeService";
 import {notificationService} from "./notificationService";
 import {oauthService} from "./oauthService";
 import {templateService} from "./templateService";
+import {invitationService} from "./invitationService";
+import {apiErrorUtils} from "./apiErrorUtils";
 
 // auth
 export {AuthUser};
 export {LoginResponse};
+export {RecoveredAccount};
 export {authService};
 
 // account
@@ -59,6 +79,13 @@ export {JoinUser};
 export {Join};
 export {AccountUser};
 export {AccountUtils};
+export {GoogleSignIn};
+export {JoinAccountStart};
+export {JoinAccountSingleTenantStart};
+export {NewAccount};
+export {JoinAppStart};
+export {JoinStarted};
+export {VerifyJoin};
 export {accountService};
 
 // users
@@ -68,7 +95,22 @@ export {UserList};
 export {UserUtils};
 export {Login};
 export {LoginList};
+export {Membership};
+export {VerifyEmail};
 export {userService};
+
+// invitations
+export {InvitationStatus};
+export {CreateInvitation};
+export {Invitation};
+export {InvitationList};
+export {InvitationPeek};
+export {AcceptInvitation};
+export {invitationService};
+
+// errors
+export {ApiError};
+export {apiErrorUtils};
 
 // types
 export {Type};
