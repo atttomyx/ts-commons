@@ -204,7 +204,9 @@ export interface InvitationList {
 }
 
 /**
- * What an open invitation invites to, for the accept page to show.
+ * What an open invitation invites to, for the accept page to show: the app, the account, the invited email masked
+ * (`j***@example.com`), and whether that email already has a Milesoft user (`existingUser`), who accepts with their
+ * own password rather than a new one.
  */
 export interface InvitationPeek {
     appId: string;
@@ -212,17 +214,23 @@ export interface InvitationPeek {
     accountId: string;
     accountName: string;
     expires: string;
+    maskedEmail: string;
+    existingUser: boolean;
 }
 
 /**
- * Accepts an invitation as a person new to Milesoft: the token from the invitation's link, with their name and
- * password.
+ * Accepts an invitation: the token from the invitation's link, with exactly one of
+ * - `firstName`, `lastName` and `password`: a person new to Milesoft (peek's `existingUser` is false);
+ * - `password` alone: an existing person's own password, checked like a sign-in (a wrong one fails with a 400
+ *   "incorrect password", with the same lockout);
+ * - `google`: a Google sign-in, for either; Google's verified email must be the invited one.
  */
 export interface AcceptInvitation {
     token: string;
     firstName?: string;
     lastName?: string;
     password?: string;
+    google?: GoogleSignIn;
 }
 
 // users

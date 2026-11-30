@@ -304,7 +304,8 @@ templateService.createTemplate(
 ### 3\. Invitations, joins and recovery
 
 These calls need an app built on `app-stack` 3.5.0 or later, with its invitation, join, profile, auth and user
-controllers mapped to the paths below and their security rules in place.
+controllers mapped to the paths below and their security rules in place. Peek's `maskedEmail` and `existingUser`,
+accepting with an existing person's password or with Google, and the error codes need app-stack 3.6.0 or later.
 
 | Call | Endpoint | Who |
 |:--|:--|:--|
@@ -313,7 +314,7 @@ controllers mapped to the paths below and their security rules in place.
 | `invitationService.resendInvitation(invitationId, ...)` | `POST /api/v1/invitation/{id}/resend` | ADMIN |
 | `invitationService.cancelInvitation(invitationId, ...)` | `DELETE /api/v1/invitation/{id}` | ADMIN |
 | `invitationService.peekInvitation(token, ...)` | `POST /api/v1/invitation/peek` | anyone with the token |
-| `invitationService.acceptInvitation(accept, ...)` | `POST /api/v1/invitation/accept` | a person new to Milesoft; signs them in |
+| `invitationService.acceptInvitation(accept, ...)` | `POST /api/v1/invitation/accept` | the invited person, with a new name and password, their own password, or Google; signs them in |
 | `invitationService.acceptInvitationSignedIn(token, ...)` | `POST /api/v1/invitation/acceptSignedIn` | the signed-in invited person |
 | `accountService.joinAccountStart(start, ...)` | `POST /api/v1/account/join/start` | anyone; a verified Google sign-in signs them in |
 | `accountService.joinAccountVerify(verify, ...)` | `POST /api/v1/account/join/verify` | anyone with the code; signs them in |
@@ -336,15 +337,32 @@ invitationService.createInvitation(
 
 // --- The invitation's link opens the accept page with its token ---
 invitationService.peekInvitation(token, (peek) => {
-    console.log(`Join ${peek.accountName} in ${peek.appTitle}`);
+    console.log(`Join ${peek.accountName} in ${peek.appTitle} as ${peek.maskedEmail}`);
+    // peek.existingUser: ask for their own password; otherwise for a name and a new password
 }, onFailure);
 
-invitationService.acceptInvitation({token, firstName, lastName, password}, () => {
-    // signed in to the account
+// A person new to Milesoft: name and a new password.
+invitationService.acceptInvitation({token, firstName, lastName, password}, onSignedIn, onFailure);
+
+// An existing person (peek.existingUser): their own password, checked like a sign-in ("incorrect password" on a wrong
+// one, with the same lockout). It works in an app they have no account in yet, which they couldn't sign in to.
+invitationService.acceptInvitation({token, password}, onSignedIn, onFailure);
+
+// Either, with a Google sign-in instead: Google's verified email must be the invited one.
+invitationService.acceptInvitation({token, google: {token: googleIdToken}}, onSignedIn, (error) => {
+    if (apiErrorUtils.isInvitationWrongEmail(error)) {
+        // this Google account's email isn't the invited one
+    } else if (apiErrorUtils.isGoogleLinkedToAnotherUser(error)) {
+        // this Google account belongs to someone else
+    }
+});
+
+// Already signed in: accept as the signed-in person, whose email must be the invited one.
+invitationService.acceptInvitationSignedIn(token, ({account, user}) => {
+    // joined the account
 }, (error) => {
-    if (apiErrorUtils.isSignInToAcceptInvitation(error)) {
-        // the person already has a password: sign them in, then
-        // invitationService.acceptInvitationSignedIn(token, ...)
+    if (apiErrorUtils.isInvitationWrongEmail(error)) {
+        // signed in as another email: sign out and accept with the invited email's password
     }
 });
 
@@ -389,8 +407,18 @@ userService.saveMembership(userId, {roles: ["USER", "ADMIN"], typeId, settings},
 ```
 
 `apiErrorUtils.getApiError(error)` returns the failed request's body (`errorCode`, `message`, `status`,
-`fieldErrors`), and `apiErrorUtils.getReason(error)` the reason a 400 gives for what was wrong with the request (its
-`fieldErrors.error`).
+`fieldErrors`), `apiErrorUtils.getErrorCode(error)` its `errorCode`, and `apiErrorUtils.getReason(error)` the reason a
+400 gives for what was wrong with the request (its `fieldErrors.error`).
+
+| Helper | Error code | When |
+|:--|:--|:--|
+| `isEmailCodeNeedsPassword(error)` | `EMAIL_CODE_NEEDS_PASSWORD` | a join's verify step from a person new to Milesoft without a name and password |
+| `isSignInToAcceptInvitation(error)` | `INVITATION_SIGN_IN` | `acceptInvitation` from an existing person with neither their password nor Google |
+| `isInvitationWrongEmail(error)` | `INVITATION_WRONG_EMAIL` | `acceptInvitationSignedIn` signed in as another email; `acceptInvitation` with a Google account whose verified email isn't the invited one |
+| `isGoogleLinkedToAnotherUser(error)` | `GOOGLE_LINKED_TO_ANOTHER_USER` | a Google sign-in whose Google account is linked to another user |
+
+Each matches a 400 by its error code. A 400 without one (an API that sends no error codes) is matched by its reason
+instead, except `INVITATION_WRONG_EMAIL`, whose reason is the same as an invalid or expired token's.
 
 These calls replace older ones, which keep working and are deprecated: `userService.createUser` (use
 `invitationService.createInvitation`), `userService.reinviteUser` (use `invitationService.resendInvitation`),
