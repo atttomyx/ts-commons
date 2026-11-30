@@ -27,7 +27,6 @@ const mayRetry = (error: AxiosError): boolean => {
 
 class AuthService {
 
-    private local: StorageFacade;
     private source: CancelTokenSource;
     private version: number;
     private axiosInstance1: AxiosInstance | null;   // includes auth header
@@ -37,7 +36,6 @@ class AuthService {
     private onResponseError: ((error: AxiosError) => Promise<AxiosResponse | AxiosError>) | null;
 
     constructor() {
-        this.local = storageUtils.getLocal();
         this.source = axios.CancelToken.source();
         this.version = 1;
         this.axiosInstance1 = null;
@@ -45,6 +43,10 @@ class AuthService {
         this.onRequestSuccess = null;
         this.onResponseSuccess = null;
         this.onResponseError = null;
+    }
+
+    private get local(): StorageFacade {
+        return storageUtils.getLocal();
     }
 
     public init = ({version, baseUrl, timeout = 60 * 1000, retries = 3, onUnauthenticated}: {
