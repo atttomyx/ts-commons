@@ -1,15 +1,20 @@
 import type {ApiError} from "./types";
 
 /**
- * The reason a two-step join's verify step gives a person new to Milesoft who sent no name and password.
+ * The error codes (`ApiError.errorCode`) of the failures a flow answers by asking the person for more, or by telling
+ * them what to do instead.
  */
-const EMAIL_CODE_NEEDS_PASSWORD = "a new user sets a password";
+const ERROR_EMAIL_CODE_NEEDS_PASSWORD = "EMAIL_CODE_NEEDS_PASSWORD";
+const ERROR_INVITATION_SIGN_IN = "INVITATION_SIGN_IN";
+const ERROR_INVITATION_WRONG_EMAIL = "INVITATION_WRONG_EMAIL";
+const ERROR_GOOGLE_LINKED_TO_ANOTHER_USER = "GOOGLE_LINKED_TO_ANOTHER_USER";
 
 /**
- * The reason `invitationService.accept` gives a person who already has a password: they sign in and accept with
- * `invitationService.acceptSignedIn`.
+ * The reasons (`fieldErrors.error`) the same failures give, for an app whose API sends no error code.
  */
+const EMAIL_CODE_NEEDS_PASSWORD = "a new user sets a password";
 const INVITATION_SIGN_IN = "sign in to accept this invitation";
+const GOOGLE_LINKED_TO_ANOTHER_USER = "this Google account is linked to another user";
 
 class ApiErrorUtils {
 
@@ -24,6 +29,16 @@ class ApiErrorUtils {
     }
 
     /**
+     * The error code a failed request carries (its `errorCode`), or null.
+     */
+    public getErrorCode = (error: any): string | null => {
+        const apiError = this.getApiError(error);
+        const errorCode = apiError ? apiError.errorCode : null;
+
+        return typeof errorCode === "string" && errorCode.length > 0 ? errorCode : null;
+    }
+
+    /**
      * The reason a 400 gives for what was wrong with the request (its `fieldErrors.error`), or null.
      */
     public getReason = (error: any): string | null => {
@@ -33,25 +48,57 @@ class ApiErrorUtils {
         return typeof reason === "string" ? reason : null;
     }
 
-    private hasReason = (error: any, status: number, prefix: string): boolean => {
+    /**
+     * Whether a 400 carries the error code, or, when it carries none, a reason starting with the prefix.
+     */
+    private is400 = (error: any, errorCode: string, prefix: string | null): boolean => {
         const apiError = this.getApiError(error);
+
+        if (apiError === null || apiError.status !== 400) {
+            return false;
+        }
+
+        const actual = this.getErrorCode(error);
+
+        if (actual !== null) {
+            return actual === errorCode;
+        }
+
         const reason = this.getReason(error);
 
-        return apiError !== null && apiError.status === status && reason !== null && reason.startsWith(prefix);
+        return prefix !== null && reason !== null && reason.startsWith(prefix);
     }
 
     /**
      * Whether a join's verify step failed because the person is new to Milesoft and sent no name and password
-     * (accounts-api's `EMAIL_CODE_NEEDS_PASSWORD`). The code stays unused: ask for the name and password, then verify
-     * again with the same code or token.
+     * (`EMAIL_CODE_NEEDS_PASSWORD`). The code stays unused: ask for the name and password, then verify again with
+     * the same code or token.
      */
-    public isEmailCodeNeedsPassword = (error: any): boolean => this.hasReason(error, 400, EMAIL_CODE_NEEDS_PASSWORD);
+    public isEmailCodeNeedsPassword = (error: any): boolean =>
+        this.is400(error, ERROR_EMAIL_CODE_NEEDS_PASSWORD, EMAIL_CODE_NEEDS_PASSWORD);
 
     /**
-     * Whether accepting an invitation failed because the invited person already has a password: sign them in, then
-     * accept with `invitationService.acceptSignedIn`.
+     * Whether accepting an invitation failed because the invited person already has a Milesoft user and sent neither
+     * their password nor a Google sign-in (`INVITATION_SIGN_IN`): ask for their password and accept again with it.
      */
-    public isSignInToAcceptInvitation = (error: any): boolean => this.hasReason(error, 400, INVITATION_SIGN_IN);
+    public isSignInToAcceptInvitation = (error: any): boolean =>
+        this.is400(error, ERROR_INVITATION_SIGN_IN, INVITATION_SIGN_IN);
+
+    /**
+     * Whether accepting an invitation failed because the person isn't the invited email (`INVITATION_WRONG_EMAIL`):
+     * `acceptInvitationSignedIn` while signed in as another email, or `acceptInvitation` with a Google account whose
+     * verified email isn't the invited one. Its reason is the same as an invalid token's, so only the error code tells
+     * them apart.
+     */
+    public isInvitationWrongEmail = (error: any): boolean =>
+        this.is400(error, ERROR_INVITATION_WRONG_EMAIL, null);
+
+    /**
+     * Whether a Google sign-in was refused because that Google account is linked to another user
+     * (`GOOGLE_LINKED_TO_ANOTHER_USER`).
+     */
+    public isGoogleLinkedToAnotherUser = (error: any): boolean =>
+        this.is400(error, ERROR_GOOGLE_LINKED_TO_ANOTHER_USER, GOOGLE_LINKED_TO_ANOTHER_USER);
 }
 
 export const apiErrorUtils = new ApiErrorUtils();

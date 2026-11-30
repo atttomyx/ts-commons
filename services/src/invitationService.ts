@@ -158,9 +158,12 @@ class InvitationService {
     }
 
     /**
-     * Accepts an invitation as a person new to Milesoft, with their name and password, and signs them in to the
-     * account (the access token is stored). Anyone else fails with a 400 that
-     * `apiErrorUtils.isSignInToAcceptInvitation` recognizes: sign them in, then use `acceptInvitationSignedIn`.
+     * Accepts an invitation and signs the person in to the account (the access token is stored). A person new to
+     * Milesoft sends their name and password; an existing one (peek's `existingUser`) their own password, which works
+     * even in an app they have no account in yet; either may send a Google sign-in instead. An existing person who
+     * sends neither fails with a 400 that `apiErrorUtils.isSignInToAcceptInvitation` recognizes; a Google account
+     * whose email isn't the invited one, or that is linked to another user, fails with one that
+     * `apiErrorUtils.isInvitationWrongEmail` or `apiErrorUtils.isGoogleLinkedToAnotherUser` recognizes.
      */
     public acceptInvitation = (
         accept: AcceptInvitation,
@@ -175,6 +178,7 @@ class InvitationService {
             firstName: accept.firstName,
             lastName: accept.lastName,
             password: accept.password,
+            google: accept.google,
         })
         .then(response => {
             authService.extractAuthHeader(response.headers);
@@ -184,7 +188,8 @@ class InvitationService {
     }
 
     /**
-     * Accepts an invitation for the signed-in person, whose email must be the invited one.
+     * Accepts an invitation for the signed-in person, whose email must be the invited one: signed in as another email,
+     * it fails with a 400 that `apiErrorUtils.isInvitationWrongEmail` recognizes.
      */
     public acceptInvitationSignedIn = (
         token: string,
