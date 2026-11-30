@@ -13,6 +13,16 @@ export interface LoginResponse {
     cursor?: string;
 }
 
+/**
+ * An undone email or phone change: the restored email, which the person signs in with. With one account of theirs in
+ * the app they are signed in and `accounts` is empty; with several, `accounts` lists them, to sign in to one with the
+ * new password.
+ */
+export interface RecoveredAccount {
+    email?: string;
+    accounts: Account[];
+}
+
 export interface Login {
     userId: string;
     created: string;
@@ -46,6 +56,9 @@ export interface Account {
     decorations: Record<string, any>;
 }
 
+/**
+ * @deprecated a two-step join takes the person's name and password in `VerifyJoin`, after the emailed code.
+ */
 export interface JoinUser {
     firstName: string;
     lastName: string;
@@ -54,6 +67,11 @@ export interface JoinUser {
     password: string;
 }
 
+/**
+ * @deprecated used by the deprecated one-step `accountService.joinAccount`; use `JoinAccountStart` (or
+ * `JoinAccountSingleTenantStart`) with `accountService.joinAccountStart`, then `VerifyJoin` with
+ * `accountService.joinAccountVerify`.
+ */
 export interface Join {
     user?: JoinUser;
     google?: string;
@@ -67,6 +85,144 @@ export interface AccountUser {
 
 export interface AccountUtils {
     sanitizeAccount: (account: Account) => void;
+}
+
+// joins
+
+/**
+ * A Google sign-in: the ID token Google's sign-in gave the web page.
+ */
+export interface GoogleSignIn {
+    token: string;
+}
+
+/**
+ * The first step of joining an account with its join code (a multi-tenant app): the email only, or a Google sign-in.
+ * Exactly one of `email` and `google` is set.
+ */
+export interface JoinAccountStart {
+    code: string;
+    email?: string;
+    google?: GoogleSignIn;
+}
+
+/**
+ * The first step of joining a single-tenant app's account, whose join code the app supplies: the email only, or a
+ * Google sign-in. Exactly one of `email` and `google` is set.
+ */
+export interface JoinAccountSingleTenantStart {
+    email?: string;
+    google?: GoogleSignIn;
+}
+
+/**
+ * The account a person creates by joining the app.
+ */
+export interface NewAccount {
+    name: string;
+    website?: string;
+    branding?: Branding;
+    allowJoin?: boolean;
+    settings?: Record<string, any>;
+}
+
+/**
+ * The first step of creating an account: its details and the email only, or a Google sign-in. Exactly one of `email`
+ * and `google` is set.
+ */
+export interface JoinAppStart {
+    account: NewAccount;
+    email?: string;
+    google?: GoogleSignIn;
+}
+
+/**
+ * What a join's first step did. For an email, `codeSent` is true and nothing else is set, whoever the email belongs
+ * to. For a Google sign-in whose email Google verified, the join is done: `account` and `user` are set and the person
+ * is signed in.
+ */
+export interface JoinStarted {
+    codeSent: boolean;
+    account?: Account;
+    user?: User;
+}
+
+/**
+ * The second step of a join: the emailed code with the email it went to, or the token from the email's link. A person
+ * new to Milesoft also gives a name and password; without them the call fails with a 400 that
+ * `apiErrorUtils.isEmailCodeNeedsPassword` recognizes, and the code stays unused.
+ */
+export interface VerifyJoin {
+    email?: string;
+    code?: string;
+    token?: string;
+    firstName?: string;
+    lastName?: string;
+    password?: string;
+}
+
+// invitations
+
+export type InvitationStatus =
+    | "Open"
+    | "Accepted"
+    | "Cancelled"
+    | "Expired";
+
+/**
+ * Invites an email into the caller's account, with the roles, type and settings it joins with.
+ */
+export interface CreateInvitation {
+    email: string;
+    firstName?: string;
+    lastName?: string;
+    roles: string[];
+    typeId?: string;
+    settings?: Record<string, any>;
+}
+
+export interface Invitation {
+    id: string;
+    email: string;
+    firstName?: string;
+    lastName?: string;
+    roles: string[];
+    typeId?: string;
+    settings: Record<string, any>;
+    inviterId: string;
+    status: InvitationStatus;
+    expires: string;
+    sends: number;
+    lastSent?: string;
+    created: string;
+    updated: string;
+}
+
+export interface InvitationList {
+    invitations: Invitation[];
+    cursor?: string;
+}
+
+/**
+ * What an open invitation invites to, for the accept page to show.
+ */
+export interface InvitationPeek {
+    appId: string;
+    appTitle: string;
+    accountId: string;
+    accountName: string;
+    expires: string;
+}
+
+/**
+ * Accepts an invitation as a person new to Milesoft: the token from the invitation's link, with their name and
+ * password.
+ */
+export interface AcceptInvitation {
+    token: string;
+    firstName?: string;
+    lastName?: string;
+    password?: string;
 }
 
 // users
@@ -93,6 +249,8 @@ export interface Profile {
     firstName?: string;
     lastName?: string;
     email: string;
+    // the new address of an email change waiting for its code (userService.verifyEmail)
+    pendingEmail?: string;
     phone?: string;
     imageUrl?: string;
     google?: boolean;
@@ -106,6 +264,24 @@ export interface Profile {
 export interface UserList {
     users: User[];
     cursor?: string;
+}
+
+/**
+ * A member's place in the caller's account: their roles, type and account settings. Their name, email and other
+ * person fields are theirs to change through their profile.
+ */
+export interface Membership {
+    roles: string[];
+    typeId?: string;
+    settings?: Record<string, any>;
+}
+
+/**
+ * Proves an email change: the code sent to the new address, or the token from its link. One of them is set.
+ */
+export interface VerifyEmail {
+    code?: string;
+    token?: string;
 }
 
 export interface UserUtils {
@@ -284,6 +460,20 @@ export interface OauthTokens {
 
 export interface OptionalOauthTokens {
     tokens?: OauthTokens;
+}
+
+// errors
+
+/**
+ * The body of a failed request. A 400 that says what was wrong with the request carries the reason in
+ * `fieldErrors.error`; a failed validation names each field in `fieldErrors`.
+ */
+export interface ApiError {
+    errorCode?: string;
+    message?: string;
+    status: number;
+    timestamp?: string;
+    fieldErrors?: Record<string, string>;
 }
 
 // cloudinary

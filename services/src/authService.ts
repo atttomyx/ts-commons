@@ -8,7 +8,7 @@ import axios, {
     type InternalAxiosRequestConfig, RawAxiosResponseHeaders
 } from "axios";
 import axiosRetry from "axios-retry";
-import type {Account, AuthUser, LoginList, LoginResponse, Profile} from "./types";
+import type {Account, AuthUser, LoginList, LoginResponse, Profile, RecoveredAccount} from "./types";
 import {type StorageFacade, storageUtils, stringUtils} from "@milesoft/typescript-utils";
 import {keys} from "@milesoft/typescript-constants";
 
@@ -27,7 +27,6 @@ const mayRetry = (error: AxiosError): boolean => {
 
 class AuthService {
 
-    private local: StorageFacade;
     private source: CancelTokenSource;
     private version: number;
     private axiosInstance1: AxiosInstance | null;   // includes auth header
@@ -37,7 +36,6 @@ class AuthService {
     private onResponseError: ((error: AxiosError) => Promise<AxiosResponse | AxiosError>) | null;
 
     constructor() {
-        this.local = storageUtils.getLocal();
         this.source = axios.CancelToken.source();
         this.version = 1;
         this.axiosInstance1 = null;
@@ -45,6 +43,10 @@ class AuthService {
         this.onRequestSuccess = null;
         this.onResponseSuccess = null;
         this.onResponseError = null;
+    }
+
+    private get local(): StorageFacade {
+        return storageUtils.getLocal();
     }
 
     public init = ({version, baseUrl, timeout = 60 * 1000, retries = 3, onUnauthenticated}: {
@@ -378,7 +380,37 @@ class AuthService {
         .catch(failure);
     }
 
-    private extractAuthHeader = (headers: RawAxiosResponseHeaders | AxiosResponseHeaders): void => {
+    /**
+     * Undoes an email or phone change with the token from the link in its notice, and sets the owner's new password.
+     * With one account of theirs in the app the response signs them in (the access token is stored); with several,
+     * `accounts` lists them, to sign in to one with `userLogin` and the new password.
+     */
+    public recoverAccount = (
+        token: string,
+        password: string,
+        success: SuccessCallback<RecoveredAccount>,
+        failure: FailureCallback
+    ): void => {
+        const url = `/api/v${this.version}/auth/recoverAccount`;
+
+        this.failIfNotInitialized(failure);
+        this.axiosInstance2!.post<RecoveredAccount>(url, {
+            token: token,
+            password: password,
+        })
+        .then(response => {
+            this.extractAuthHeader(response.headers);
+            success(response.data);
+        })
+        .catch(failure);
+    }
+
+    /**
+     * Stores the access token from a response's `Authorization: Bearer ...` header, if it has one. The instances made
+     * by `createConfiguredAxiosInstance(..., true)` do this for every response; a call through an instance without
+     * interceptors that signs someone in calls this itself.
+     */
+    public extractAuthHeader = (headers: RawAxiosResponseHeaders | AxiosResponseHeaders): void => {
         const bearerToken: string | undefined = headers.authorization;
 
         if (bearerToken && bearerToken.slice(0, 7) === 'Bearer ') {
