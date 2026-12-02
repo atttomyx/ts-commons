@@ -188,8 +188,9 @@ class UserService {
     }
 
     /**
-     * @deprecated a member's name, email and other person fields are theirs to change through their profile: use
-     * `saveMembership` for their roles, type and account settings.
+     * @deprecated use `saveMembership` for a member's roles, type and account settings. Their name, email, phone and
+     * image are theirs to change, through `saveProfile`: another caller sending a different value gets 400 "only the
+     * user can change their <field>".
      */
     public saveUser = (
         userId: string,

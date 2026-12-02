@@ -421,7 +421,8 @@ userService.saveMembership(userId, {roles: ["USER", "ADMIN"], typeId, settings},
 Each matches a 400 by its error code. A 400 without one (an API that sends no error codes) is matched by its reason
 instead, except `INVITATION_WRONG_EMAIL`, whose reason is the same as an invalid or expired token's.
 
-These calls replace older ones, which keep working and are deprecated: `userService.createUser` (use
-`invitationService.createInvitation`), `userService.reinviteUser` (use `invitationService.resendInvitation`),
-`userService.saveUser` (use `userService.saveMembership`; a member's person fields are theirs to change through their
-profile) and the one-step `accountService.joinAccount` (use `joinAccountStart`, then `joinAccountVerify`).
+These calls are deprecated. `userService.saveUser` keeps working: use `userService.saveMembership` for a member's
+roles, type and account settings; their name, email, phone and image are theirs to change, through
+`userService.saveProfile`. The platform no longer serves the others, which fail: `userService.createUser` (use
+`invitationService.createInvitation`), `userService.reinviteUser` (use `invitationService.resendInvitation`) and the
+one-step `accountService.joinAccount` (use `joinAccountStart`, then `joinAccountVerify`).
