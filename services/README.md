@@ -416,6 +416,7 @@ userService.saveMembership(userId, {roles: ["USER", "ADMIN"], typeId, settings},
 | `isSignInToAcceptInvitation(error)` | `INVITATION_SIGN_IN` | `acceptInvitation` from an existing person with neither their password nor Google |
 | `isInvitationWrongEmail(error)` | `INVITATION_WRONG_EMAIL` | `acceptInvitationSignedIn` signed in as another email; `acceptInvitation` with a Google account whose verified email isn't the invited one |
 | `isGoogleLinkedToAnotherUser(error)` | `GOOGLE_LINKED_TO_ANOTHER_USER` | a Google sign-in whose Google account is linked to another user |
+| `isAlreadyInAccount(error)` | `ALREADY_IN_ACCOUNT` | `invitationService.createInvitation` for an email that already belongs to a member of the account |
 
 Each matches a 400 by its error code. A 400 without one (an API that sends no error codes) is matched by its reason
 instead, except `INVITATION_WRONG_EMAIL`, whose reason is the same as an invalid or expired token's.
