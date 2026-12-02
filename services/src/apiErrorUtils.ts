@@ -8,6 +8,7 @@ const ERROR_EMAIL_CODE_NEEDS_PASSWORD = "EMAIL_CODE_NEEDS_PASSWORD";
 const ERROR_INVITATION_SIGN_IN = "INVITATION_SIGN_IN";
 const ERROR_INVITATION_WRONG_EMAIL = "INVITATION_WRONG_EMAIL";
 const ERROR_GOOGLE_LINKED_TO_ANOTHER_USER = "GOOGLE_LINKED_TO_ANOTHER_USER";
+const ERROR_ALREADY_IN_ACCOUNT = "ALREADY_IN_ACCOUNT";
 
 /**
  * The reasons (`fieldErrors.error`) the same failures give, for an app whose API sends no error code.
@@ -15,6 +16,7 @@ const ERROR_GOOGLE_LINKED_TO_ANOTHER_USER = "GOOGLE_LINKED_TO_ANOTHER_USER";
 const EMAIL_CODE_NEEDS_PASSWORD = "a new user sets a password";
 const INVITATION_SIGN_IN = "sign in to accept this invitation";
 const GOOGLE_LINKED_TO_ANOTHER_USER = "this Google account is linked to another user";
+const ALREADY_IN_ACCOUNT = "already in account";
 
 class ApiErrorUtils {
 
@@ -99,6 +101,13 @@ class ApiErrorUtils {
      */
     public isGoogleLinkedToAnotherUser = (error: any): boolean =>
         this.is400(error, ERROR_GOOGLE_LINKED_TO_ANOTHER_USER, GOOGLE_LINKED_TO_ANOTHER_USER);
+
+    /**
+     * Whether an invitation was refused because the email already belongs to a member of the account
+     * (`ALREADY_IN_ACCOUNT`): say they are a member already, and send nothing.
+     */
+    public isAlreadyInAccount = (error: any): boolean =>
+        this.is400(error, ERROR_ALREADY_IN_ACCOUNT, ALREADY_IN_ACCOUNT);
 }
 
 export const apiErrorUtils = new ApiErrorUtils();
