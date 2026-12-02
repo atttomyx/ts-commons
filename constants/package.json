@@ -19,6 +19,7 @@
   "homepage": "https://github.com/atttomyx/ts-commons/tree/main/constants#readme",
   "scripts": {
     "build": "tsc",
+    "prepublishOnly": "yarn build",
     "publish:public": "yarn publish --access public"
   },
   "devDependencies": {
