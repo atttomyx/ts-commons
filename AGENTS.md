@@ -43,4 +43,5 @@ scripts/check-packages.sh
 ## Publishing
 
 Publish only from an up-to-date `main` after the check passes, in dependency order: constants, then utils, then
-services. Publish only the packages whose version changed: in each, run `yarn build`, then `yarn publish:public`.
+services. Publish only the packages whose version changed: in each, run `yarn publish:public`, whose `prepublishOnly`
+builds `dist` from the source first.
