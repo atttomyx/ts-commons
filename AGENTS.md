@@ -45,3 +45,10 @@ scripts/check-packages.sh
 Publish only from an up-to-date `main` after the check passes, in dependency order: constants, then utils, then
 services. Publish only the packages whose version changed: in each, run `yarn publish:public`, whose `prepublishOnly`
 builds `dist` from the source first.
+
+Publishing needs an npm session for the packages' owner (`npm whoami`; `npm login` when it answers 401, since a
+rejected token makes the publish fail with a misleading `Not found`) and two-factor authentication: `yarn
+publish:public` prints a link where you confirm with your security key in the browser, then asks for the one-time
+code that page shows. Run it in a terminal where you can answer that prompt; a plain `npm publish` without `--otp`
+fails with `EOTP`. Check the version is live with `npm view @milesoft/<package>@<version> --prefer-online` (it can take
+a minute to appear).
