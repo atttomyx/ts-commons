@@ -9,6 +9,8 @@ const ERROR_INVITATION_SIGN_IN = "INVITATION_SIGN_IN";
 const ERROR_INVITATION_WRONG_EMAIL = "INVITATION_WRONG_EMAIL";
 const ERROR_GOOGLE_LINKED_TO_ANOTHER_USER = "GOOGLE_LINKED_TO_ANOTHER_USER";
 const ERROR_ALREADY_IN_ACCOUNT = "ALREADY_IN_ACCOUNT";
+const ERROR_UNKNOWN_ROLE = "UNKNOWN_ROLE";
+const ERROR_SETTINGS_OWNED_BY_PERSON = "SETTINGS_OWNED_BY_PERSON";
 
 /**
  * The reasons (`fieldErrors.error`) the same failures give, for an app whose API sends no error code.
@@ -17,6 +19,7 @@ const EMAIL_CODE_NEEDS_PASSWORD = "a new user sets a password";
 const INVITATION_SIGN_IN = "sign in to accept this invitation";
 const GOOGLE_LINKED_TO_ANOTHER_USER = "this Google account is linked to another user";
 const ALREADY_IN_ACCOUNT = "already in account";
+const UNKNOWN_ROLE = "unknown role";
 
 class ApiErrorUtils {
 
@@ -108,6 +111,23 @@ class ApiErrorUtils {
      */
     public isAlreadyInAccount = (error: any): boolean =>
         this.is400(error, ERROR_ALREADY_IN_ACCOUNT, ALREADY_IN_ACCOUNT);
+
+    /**
+     * Whether a grant was refused because it names a role that is neither the platform's nor the app's own
+     * (`UNKNOWN_ROLE`, message `unknown role: <name>`): fix the role's name. A known role the caller lacks fails
+     * with "may only grant roles you possess" and no code.
+     */
+    public isUnknownRole = (error: any): boolean =>
+        this.is400(error, ERROR_UNKNOWN_ROLE, UNKNOWN_ROLE);
+
+    /**
+     * Whether a write of a member's settings was refused because only the person writes their own settings
+     * (`SETTINGS_OWNED_BY_PERSON`): an admin or the app's robot wrote them after the app set `memberSettingsMigrated`,
+     * or an admin sent settings in a user update. Write the member's `metadata` instead. Its reason is not specific,
+     * so only the error code tells it apart.
+     */
+    public isSettingsOwnedByPerson = (error: any): boolean =>
+        this.is400(error, ERROR_SETTINGS_OWNED_BY_PERSON, null);
 }
 
 export const apiErrorUtils = new ApiErrorUtils();

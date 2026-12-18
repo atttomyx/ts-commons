@@ -417,9 +417,12 @@ userService.saveMembership(userId, {roles: ["USER", "ADMIN"], typeId, settings},
 | `isInvitationWrongEmail(error)` | `INVITATION_WRONG_EMAIL` | `acceptInvitationSignedIn` signed in as another email; `acceptInvitation` with a Google account whose verified email isn't the invited one |
 | `isGoogleLinkedToAnotherUser(error)` | `GOOGLE_LINKED_TO_ANOTHER_USER` | a Google sign-in whose Google account is linked to another user |
 | `isAlreadyInAccount(error)` | `ALREADY_IN_ACCOUNT` | `invitationService.createInvitation` for an email that already belongs to a member of the account |
+| `isUnknownRole(error)` | `UNKNOWN_ROLE` | a grant that names a role that is neither the platform's nor the app's own (`unknown role: <name>`); a known role the caller lacks answers "may only grant roles you possess", with no code |
+| `isSettingsOwnedByPerson(error)` | `SETTINGS_OWNED_BY_PERSON` | an admin or the app's robot wrote a member's settings after the app set `memberSettingsMigrated`, or an admin sent settings in a user update; only the person writes their own settings, so write the member's `metadata` instead |
 
 Each matches a 400 by its error code. A 400 without one (an API that sends no error codes) is matched by its reason
-instead, except `INVITATION_WRONG_EMAIL`, whose reason is the same as an invalid or expired token's.
+instead, except `INVITATION_WRONG_EMAIL`, whose reason is the same as an invalid or expired token's, and
+`SETTINGS_OWNED_BY_PERSON`, which has no reason of its own.
 
 These calls are deprecated. `userService.saveUser` keeps working: use `userService.saveMembership` for a member's
 roles, type and account settings; their name, email, phone and image are theirs to change, through
