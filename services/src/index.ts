@@ -154,3 +154,43 @@ export {oauthService};
 export {Template};
 export {TemplateList};
 export {templateService};
+
+// v3 services, for an app's v3 controllers
+export type {
+    Delta,
+    AccountStatus,
+    AccountV3,
+    MyAccountV3,
+    PatchMyAccount,
+    AccountUserV3,
+    JoinAppStartV3,
+    JoinStartedV3,
+    AppVersion,
+    Ad,
+    AuthUserV3,
+    LoginStatus,
+    LoginResult,
+    RecoveredAccountV3,
+    LinkedUser,
+    LinkCodeRequest,
+    SubmitLinkCode,
+    UserV3,
+    RemovedUsers,
+    PatchUser,
+    ProfileV3,
+    PatchProfile,
+    CreateInvitationV3,
+    InvitationV3,
+    LoginV3,
+    NotificationV3,
+    PreferencesV3,
+    PatchPreferences,
+} from "./typesV3";
+export {type DeltaLoader, deltaUtils} from "./deltaUtils";
+export {authServiceV3} from "./authServiceV3";
+export {loginServiceV3} from "./loginServiceV3";
+export {accountServiceV3} from "./accountServiceV3";
+export {profileServiceV3} from "./profileServiceV3";
+export {userServiceV3} from "./userServiceV3";
+export {invitationServiceV3} from "./invitationServiceV3";
+export {notificationServiceV3} from "./notificationServiceV3";

@@ -32,6 +32,9 @@ The package exports singleton instances of service classes, each managing API ca
 The package also exports **`apiErrorUtils`**, which reads the `ApiError` body of a failed request and recognizes the
 failures a flow answers by asking the person for more (see [Invitations, joins and recovery](#3-invitations-joins-and-recovery)).
 
+For an app with `app-stack`'s v3 controllers there are `authServiceV3`, `loginServiceV3`, `accountServiceV3`,
+`profileServiceV3`, `userServiceV3`, `invitationServiceV3` and `notificationServiceV3` (see [v3 services](#4-v3-services)).
+
 -----
 
 ## ⚙️ Peer Dependencies
@@ -429,3 +432,82 @@ roles, type and account settings; their name, email, phone and image are theirs 
 `userService.saveProfile`. The platform no longer serves the others, which fail: `userService.createUser` (use
 `invitationService.createInvitation`), `userService.reinviteUser` (use `invitationService.resendInvitation`) and the
 one-step `accountService.joinAccount` (use `joinAccountStart`, then `joinAccountVerify`).
+
+### 4\. v3 services
+
+These call an app's v3 controllers (`app-stack` 3.23.0 or later, mapped at `/api/v3/<resource>` with their security
+rules). Their types mirror those controllers' bodies (`UserV3`, `ProfileV3`, `MyAccountV3` and so on), and records are
+answered as the server sends them, without `AccountUtils`, `UserUtils` or configured notification types.
+
+Initialize `authService` first: the v3 services use its interceptors, which store and send the access token. Sign in
+and out through `authServiceV3`.
+
+```typescript
+const config = {version: 3, baseUrl: "https://api.yourdomain.com"};
+
+authService.init({...config, onUnauthenticated: handleUnauthenticated});
+authServiceV3.init(config);
+accountServiceV3.init(config);
+profileServiceV3.init(config);
+userServiceV3.init(config);
+// likewise loginServiceV3, invitationServiceV3 and notificationServiceV3
+```
+
+| Service | Calls, under `/api/v3` |
+|:--|:--|
+| `authServiceV3` | `getLoggedInUser` `GET auth/`, `logout` `POST auth/logout`, `userLogin` `POST auth/user`, `googleLogin` `POST auth/google`, `welcomeLogin` `POST auth/welcome`, `forgotPassword` `POST auth/forgot`, `recoverPassword` `PUT auth/recover`, `recoverAccount` `POST auth/recoverAccount`, `changePassword` `PUT auth/password`, `linkGoogle` `POST auth/linkGoogle`, `findAccounts` `GET auth/accounts`, `switchAccounts` `PUT auth/switch`; mobile-only: `simpleLogin` `POST auth/simple`, `requestLinkCode` `POST auth/requestLinkCode`, `submitLinkCode` `POST auth/submitLinkCode`, `linkInstallation` `POST auth/linkInstallation` |
+| `loginServiceV3` | `delta` `GET login/delta` (ADMIN), `record` and `recordLoginIfNecessary` `POST login/` |
+| `accountServiceV3` | `loadAccount` `GET account/`, `patchAccount` `PATCH account/` (ADMIN), `joinAccountStart` and `joinAccountVerify` `POST account/join/start` and `verify`, `joinAdditionalAccount` `PUT account/joinAdditional`, `joinAppStart` and `joinAppVerify` `POST app/join/start` and `verify`, `loadAppVersion` `GET app/version`, `loadAds` `GET app/ads` |
+| `profileServiceV3` | `loadProfile` `GET profile/`, `patchProfile` `PATCH profile/`, `verifyEmail` `POST profile/email/verify`, `acceptEula` `POST profile/eula`, `deleteSelf` `DELETE profile/gdpr` |
+| `userServiceV3` | `delta` `GET user/delta`, `load` `POST user/load`, `listAdmins` `GET user/admins` (ADMIN), `listRemoved` `GET user/removed` (ADMIN), `find` `GET user/find`, `patchUser` `PATCH user/{id}/`, `softDeleteUser` and `hardDeleteUser` `DELETE user/{id}/soft` and `hard` |
+| `invitationServiceV3` | `delta` `GET invitation/delta`, `load` `POST invitation/load`, `createInvitation` `POST invitation/`, `resendInvitation` `POST invitation/{id}/resend`, `cancelInvitation` `DELETE invitation/{id}/` (all ADMIN), `peekInvitation` `POST invitation/peek`, `acceptInvitation` `POST invitation/accept`, `acceptInvitationSignedIn` `POST invitation/acceptSignedIn` |
+| `notificationServiceV3` | `delta` `GET notification/delta`, `load` `POST notification/load`, `markAsRead` `POST notification/markAsRead`, `deleteNotification` `DELETE notification/{id}/`, `deleteNotifications` `POST notification/bulkDelete`, `loadPreferences` `GET notification/preferences`, `patchPreferences` `PATCH notification/preferences` |
+
+Who may call each is the app's `SecurityConfig`; the roles above are the app templates'.
+
+#### Sign-in results
+
+A sign-in answers a `LoginResult`; narrow on its `status`.
+
+```typescript
+authServiceV3.userLogin(email, password, null, (result) => {
+    switch (result.status) {
+        case "SignedIn":
+            // the access token is stored
+            break;
+        case "ChooseAccount":
+            // nobody is signed in yet: let them pick one of result.accounts and sign in again with its id
+            break;
+        case "NotSignedIn":
+            break;
+    }
+}, onFailure);
+```
+
+#### Delta sync
+
+`delta(cursor, limit, ...)` answers one page of what changed since the cursor: `updated`, `deleted` (ids), the next
+`cursor`, `hasMore` and `resync`. `deltaUtils.loadAll` follows the pages until `hasMore` is false.
+
+```typescript
+deltaUtils.loadAll(userServiceV3.delta, storedCursor, 100, (delta) => {
+    // resync: the stored cursor was refused, and `updated` is the whole list
+    const users = delta.resync ? new Map() : storedUsers;
+    delta.updated.forEach(user => users.set(user.id, user));
+    delta.deleted.forEach(id => users.delete(id));
+    // keep users and delta.cursor
+}, onFailure);
+```
+
+#### Partial saves
+
+A PATCH changes only what it is given: a field left out keeps its value. Where a field's type allows `null`, `null`
+clears it. `settings` and `metadata` merge key by key, and a null or blank value removes its key.
+
+```typescript
+profileServiceV3.patchProfile({phone: null, settings: {theme: "dark"}}, onSaved, onFailure);
+userServiceV3.patchUser(userId, {roles: {add: ["ADMIN"]}, metadata: {team: "blue"}}, onSaved, onFailure);
+
+// preferences: a null delivery or topic removes its key, and a null map every key
+notificationServiceV3.patchPreferences({topics: {announcement: false}, messagingToken: null}, onSaved, onFailure);
+```
