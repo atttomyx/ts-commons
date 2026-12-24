@@ -443,7 +443,7 @@ Initialize `authService` first: the v3 services use its interceptors, which stor
 and out through `authServiceV3`.
 
 ```typescript
-const config = {version: 3, baseUrl: "https://api.yourdomain.com"};
+const config = {version: 3, baseUrl: "https://api.yourdomain.com", timeout: 30000, retries: 3};
 
 authService.init({...config, onUnauthenticated: handleUnauthenticated});
 authServiceV3.init(config);
@@ -487,7 +487,8 @@ authServiceV3.userLogin(email, password, null, (result) => {
 #### Delta sync
 
 `delta(cursor, limit, ...)` answers one page of what changed since the cursor: `updated`, `deleted` (ids), the next
-`cursor`, `hasMore` and `resync`. `deltaUtils.loadAll` follows the pages until `hasMore` is false.
+`cursor`, `hasMore` and `resync`. `deltaUtils.loadAll` follows the pages until `hasMore` is false, and calls its failure
+callback when the server would keep it asking forever.
 
 ```typescript
 deltaUtils.loadAll(userServiceV3.delta, storedCursor, 100, (delta) => {

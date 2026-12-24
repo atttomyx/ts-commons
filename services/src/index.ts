@@ -159,6 +159,7 @@ export {templateService};
 export type {
     Delta,
     AccountStatus,
+    BrandingV3,
     AccountV3,
     MyAccountV3,
     PatchMyAccount,

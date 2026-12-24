@@ -1,6 +1,5 @@
 import type {
     AuthUser,
-    Branding,
     DeliveryType,
     GoogleSignIn,
     InvitationStatus,
@@ -31,6 +30,13 @@ export type AccountStatus =
     | "Active"
     | "Disabled";
 
+export interface BrandingV3 {
+    logoUrl?: string | null;
+    logoContainsName: boolean;
+    primaryColor: string;
+    secondaryColor: string;
+}
+
 /**
  * An account as sign-ins and joins answer it.
  */
@@ -39,7 +45,7 @@ export interface AccountV3 {
     status: AccountStatus;
     name: string;
     website?: string | null;
-    branding: Branding;
+    branding: BrandingV3;
     created: string;
     updated: string;
 }
@@ -78,7 +84,7 @@ export interface AccountUserV3 {
  * and `google` is set.
  */
 export interface JoinAppStartV3 {
-    account: NewAccount;
+    account: Omit<NewAccount, "branding"> & {branding?: BrandingV3};
     email?: string;
     google?: GoogleSignIn;
 }
